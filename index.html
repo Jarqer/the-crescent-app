@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Crescent App </title>
+
+<style>
+body {
+    margin: 0;
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(to bottom, #0f2027, #203a43, #2c5364);
+    color: white;
+    text-align: center;
+    overflow: hidden;
+}
+
+.container {
+    position: relative;
+    z-index: 2;
+    padding: 30px;
+}
+
+h1 {
+    font-size: 2.2rem;
+}
+
+.countdown {
+    font-size: 2.5rem;
+    margin: 15px 0;
+    font-weight: bold;
+}
+
+.card {
+    background: rgba(0,0,0,0.5);
+    padding: 20px;
+    border-radius: 15px;
+    margin: 15px auto;
+    max-width: 400px;
+    box-shadow: 0 0 20px rgba(255,255,255,0.2);
+}
+
+.message {
+    color: gold;
+    margin-top: 10px;
+}
+
+/* Crescent Moon */
+.moon {
+    position: absolute;
+    top: 50px;
+    right: 50px;
+    width: 100px;
+    height: 100px;
+    background: #f5f3ce;
+    border-radius: 50%;
+    box-shadow: -20px 0 0 10px #0f2027;
+}
+
+/* Lantern Animation */
+.lantern {
+    position: absolute;
+    width: 40px;
+    height: 70px;
+    background: gold;
+    border-radius: 10px;
+    top: 0;
+    left: 20%;
+    animation: swing 3s infinite ease-in-out alternate;
+}
+
+@keyframes swing {
+    from { transform: rotate(-10deg); }
+    to { transform: rotate(10deg); }
+}
+
+@media (max-width: 600px) {
+    .countdown { font-size: 2rem; }
+}
+
+.compass {
+    width: 200px;
+    height: 200px;
+    border: 4px solid gold;
+    border-radius: 50%;
+    margin: 20px auto;
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.arrow {
+    font-size: 3rem;
+    color: gold;
+    transition: transform 0.2s linear;
+}
+
+.compass-wrapper {
+    position: relative;
+    width: 250px;
+    height: 250px;
+    margin: 20px auto;
+}
+
+.compass-dial {
+    width: 100%;
+    height: 100%;
+    border: 6px solid gold;
+    border-radius: 50%;
+    position: absolute;
+    transition: transform 0.2s linear;
+}
+
+.direction {
+    position: absolute;
+    font-weight: bold;
+    font-size: 18px;
+    color: gold;
+}
+
+.north { top: 10px; left: 50%; transform: translateX(-50%); }
+.south { bottom: 10px; left: 50%; transform: translateX(-50%); }
+.east  { right: 10px; top: 50%; transform: translateY(-50%); }
+.west  { left: 10px; top: 50%; transform: translateY(-50%); }
+
+.kaaba {
+    position: absolute;
+    font-size: 40px;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    transition: transform 0.2s linear;
+}
+
+.aligned {
+    animation: glow 1s infinite alternate;
+}
+
+@keyframes glow {
+    from { text-shadow: 0 0 5px gold; }
+    to   { text-shadow: 0 0 25px gold; }
+}
+
+
+
+</style>
+</head>
+
+<body>
+
+<div class="moon"></div>
+<div class="lantern"></div>
+
+<div class="container">
+    <h1>🌙 The Crescent App</h1>
+
+    <div class="card">
+        <h2>Iftar (Sunset)</h2>
+        <div id="iftarCountdown" class="countdown">Loading...</div>
+        <div id="iftarMessage" class="message"></div>
+    </div>
+
+    <div class="card">
+        <h2>Suhoor Ends (Fajr)</h2>
+        <div id="suhoorCountdown" class="countdown">Loading...</div>
+        <div id="suhoorMessage" class="message"></div>
+    </div>
+
+   <div class="card">
+    <h2>🕋 Qibla Direction</h2>
+
+    <div class="compass-wrapper">
+        <div class="compass-dial" id="compassDial">
+            <div class="direction north">N</div>
+            <div class="direction east">E</div>
+            <div class="direction south">S</div>
+            <div class="direction west">W</div>
+        </div>
+
+        <div class="kaaba" id="qiblaIcon">🕋</div>
+    </div>
+
+    <button onclick="enableCompass()">Enable Compass</button>
+    <div class="message" id="qiblaMessage"></div>
+</div>
+
+</div>
+
+
+
+<script>
+
+let iftarTime, suhoorTime;
+let qiblaDirection = 0;
+let hasVibrated = false;
+
+// Kaaba coordinates (Mecca)
+const kaabaLat = 21.4225;
+const kaabaLng = 39.8262;
+
+/* ================= IFTAR + SUHOOR ================= */
+
+function getLocationAndTimes() {
+    if (!navigator.geolocation) {
+        alert("Geolocation not supported.");
+        return;
+    }
+
+    navigator.geolocation.getCurrentPosition(position => {
+        const lat = position.coords.latitude;
+        const lng = position.coords.longitude;
+
+        fetch(`https://api.sunrise-sunset.org/json?lat=${lat}&lng=${lng}&formatted=0`)
+        .then(response => response.json())
+        .then(data => {
+            iftarTime = new Date(data.results.sunset);
+            suhoorTime = new Date(data.results.sunrise);
+            startCountdown();
+        })
+        .catch(error => {
+            console.error(error);
+            alert("Failed to load prayer times.");
+        });
+    });
+}
+
+function startCountdown() {
+    setInterval(() => {
+        const now = new Date();
+
+        if (iftarTime < now) {
+            iftarTime.setDate(iftarTime.getDate() + 1);
+        }
+
+        if (suhoorTime < now) {
+            suhoorTime.setDate(suhoorTime.getDate() + 1);
+        }
+
+        updateTimer(iftarTime, "iftarCountdown");
+        updateTimer(suhoorTime, "suhoorCountdown");
+
+    }, 1000);
+}
+
+function updateTimer(target, elementId) {
+    const now = new Date();
+    const diff = target - now;
+
+    const hrs = Math.floor(diff / (1000 * 60 * 60));
+    const mins = Math.floor((diff / (1000 * 60)) % 60);
+    const secs = Math.floor((diff / 1000) % 60);
+
+    document.getElementById(elementId).innerHTML =
+        `${String(hrs).padStart(2,'0')}:` +
+        `${String(mins).padStart(2,'0')}:` +
+        `${String(secs).padStart(2,'0')}`;
+}
+
+/* ================= QIBLA ================= */
+
+function calculateQiblaDirection(userLat, userLng) {
+    const toRad = deg => deg * Math.PI / 180;
+    const toDeg = rad => rad * 180 / Math.PI;
+
+    const dLng = toRad(kaabaLng - userLng);
+    const lat1 = toRad(userLat);
+    const lat2 = toRad(kaabaLat);
+
+    const y = Math.sin(dLng) * Math.cos(lat2);
+    const x = Math.cos(lat1) * Math.sin(lat2) -
+              Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+
+    const bearing = toDeg(Math.atan2(y, x));
+    return (bearing + 360) % 360;
+}
+
+function enableCompass() {
+    if (typeof DeviceOrientationEvent !== 'undefined' &&
+        typeof DeviceOrientationEvent.requestPermission === 'function') {
+
+        DeviceOrientationEvent.requestPermission()
+        .then(permissionState => {
+            if (permissionState === 'granted') {
+                startCompass();
+            }
+        })
+        .catch(console.error);
+
+    } else {
+        startCompass();
+    }
+}
+
+function startCompass() {
+    navigator.geolocation.getCurrentPosition(position => {
+        const userLat = position.coords.latitude;
+        const userLng = position.coords.longitude;
+
+        qiblaDirection = calculateQiblaDirection(userLat, userLng);
+
+        window.addEventListener("deviceorientation", rotateCompass, true);
+
+        document.getElementById("qiblaMessage").innerHTML =
+            "Turn your phone to face Qibla.";
+    });
+}
+
+function rotateCompass(event) {
+    let heading = event.alpha;
+
+    if (event.webkitCompassHeading) {
+        heading = event.webkitCompassHeading;
+    }
+
+    if (heading == null) return;
+
+    document.getElementById("compassDial")
+        .style.transform = `rotate(${-heading}deg)`;
+
+    const rotation = qiblaDirection - heading;
+
+    const kaaba = document.getElementById("qiblaIcon");
+    kaaba.style.transform =
+        `translate(-50%, -50%) rotate(${rotation}deg)`;
+
+    const difference = Math.abs(rotation % 360);
+
+    if (difference < 5 || difference > 355) {
+        kaaba.classList.add("aligned");
+
+        if (!hasVibrated && navigator.vibrate) {
+            navigator.vibrate(200);
+            hasVibrated = true;
+        }
+
+        document.getElementById("qiblaMessage").innerHTML =
+            "✅ You are facing Qibla!";
+    } else {
+        kaaba.classList.remove("aligned");
+        hasVibrated = false;
+        document.getElementById("qiblaMessage").innerHTML =
+            "Turn your phone to align with Qibla.";
+    }
+}
+
+/* Start App */
+getLocationAndTimes();
+
+</script>
+
+
+
+</body>
+</html>
